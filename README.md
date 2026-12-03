@@ -48,6 +48,16 @@ python3 tests/beagley_barcode.py
 python3 apps_python/app_edgeai.py -n configs/barcode-reader-beagley-ai.yaml
 ```
 
+If you plug in the webcam after boot, refresh the SDK camera aliases as root. The Logitech BRIO was verified on this image at 1280×720 MJPEG, 30 fps, using `/dev/video-usb-cam0`. The reader decoded a QR code displayed on a phone.
+
+```sh
+udevadm settle
+bash /opt/edgeai-gst-apps/scripts/setup_cameras.sh
+v4l2-ctl -d /dev/video-usb-cam0 --list-formats-ext
+```
+
+To run a live camera over SSH with HDMI disconnected, select `[usb, barcode, jpeg]` in `flows.flow0` and set `outputs.jpeg.sink` to `/tmp/barcode-latest.jpg`. Each processed frame replaces that JPEG. Add `-v` to the launch command to print the processing rate. Press Ctrl+C to stop capture.
+
 **AM62A Starter Kit, live camera.** Use the original USB-to-HDMI configuration.
 
 ```sh
