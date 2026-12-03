@@ -2,6 +2,7 @@ binary
 
 # For python apps
 __pycache__
+/zbar/
 
 # For C++ apps
 Makefile

@@ -29,11 +29,11 @@
 #  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 import os
-import sys
-import utils
+from pathlib import Path
 import yaml
 
-GST_ELEMENT_MAP_PATH = "/opt/edgeai-gst-apps/configs/gst_plugins_map.yaml"
+SDK_ELEMENT_MAP = Path("/opt/edgeai-gst-apps/configs/gst_plugins_map.yaml")
+LOCAL_ELEMENT_MAP = Path(__file__).resolve().parents[1] / "configs/gst_plugins_map.yaml"
 
 
 def parse_gst_element_map():
@@ -41,23 +41,21 @@ def parse_gst_element_map():
     Helper function to load available gst plugins based on env var. SOC
     """
 
-    if not os.path.exists(GST_ELEMENT_MAP_PATH):
-        print("[ERROR] %s does not exist." % (GST_ELEMENT_MAP_PATH))
-        sys.exit()
-
     target = os.environ.get("SOC")
     if not target:
         target = "arm"
         print("[WARNING] SOC env var not specified. Defaulting target to arm.")
 
-    with open(GST_ELEMENT_MAP_PATH, "r") as f:
-        gst_element_map = yaml.safe_load(f)
+    for path in (SDK_ELEMENT_MAP, LOCAL_ELEMENT_MAP):
+        if path.is_file():
+            with path.open() as f:
+                platforms = yaml.safe_load(f)
+            if target in platforms:
+                return platforms[target]
+    raise SystemExit(
+        f"No GStreamer element map for SOC={target} in {SDK_ELEMENT_MAP} or {LOCAL_ELEMENT_MAP}"
+    )
 
-    if target not in gst_element_map:
-        print("[ERROR] %s is not specified in the %s." % (target, GST_ELEMENT_MAP_PATH))
-        sys.exit()
-
-    return gst_element_map[target]
 
 SOC = os.environ.get("SOC")
 gst_element_map = parse_gst_element_map()

@@ -1,0 +1,77 @@
+task_type: detection
+preprocess:
+  audio_duration: 4.0
+  audio_model_type: null
+  backend: cv2
+  crop: 416
+  data_layout: NCHW
+  interpolation: null
+  name: image_preprocess
+  pad_color:
+  - 114
+  - 114
+  - 114
+  resize: 416
+  resize_with_pad: false
+  reverse_channels: true
+  sample_rate: 16000
+postprocess:
+  data_layout: NCHW
+  detection_threshold: 0.3
+  formatter:
+    dst_indices:
+    - 4
+    - 5
+    name: DetectionBoxSL2BoxLS
+    src_indices:
+    - 5
+    - 4
+  ignore_index: null
+  keypoint: false
+  logits_bbox_to_bbox_ls: false
+  name: object_detection_postprocess
+  normalized_detections: false
+  object6dpose: false
+  reshape_list:
+  - - -1
+    - 5
+  - - -1
+    - 1
+  resize_with_pad: true
+  shuffle_indices: null
+  squeeze_axis: null
+metric:
+  label_offset_pred:
+    0: 0
+session:
+  session_name: onnxrt
+  model_path: model/yolox-nano-barcode-detection.onnx
+  artifacts_folder: artifacts
+  input_optimization: true
+  input_mean:
+  - 0
+  - 0
+  - 0
+  input_scale:
+  - 1
+  - 1
+  - 1
+  input_details:
+  - name: inputNet_IN
+    shape:
+    - 1
+    - 3
+    - 416
+    - 416
+    type: tensor(uint8)
+  output_details:
+  - name: dets
+    shape:
+    - unk__6
+    - 5
+    type: tensor(float)
+  - name: labels
+    shape:
+    - unk__6
+    type: tensor(int64)
+  target_device: AM67A

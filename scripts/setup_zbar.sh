@@ -1,51 +1,27 @@
 #!/bin/bash
+set -eu
 
-LOGFILE=scripts/zbar_install.log
-echo "" > $LOGFILE
-
-if [[ `arch` != "aarch64" ]]; then
-  echo "This should only be run on the EVM! If need be, clone the repo and transfer locally and run following setup commands"
-  return
+if [[ "$(uname -s)" != Linux || "$(uname -m)" != aarch64 ]]; then
+    echo "Run barcode setup on the Arm64 target board." >&2
+    exit 1
 fi
 
-echo "Clone zbar"
-if [[ ! -d ./zbar ]]; then
-   git clone https://github.com/mchehab/zbar.git
+if python3 -c 'import zbar; zbar.ImageScanner()' 2>/dev/null; then
+    echo "ZBar Python bindings are available."
+    exit 0
 fi
 
-cd zbar
+# Meson installs the extension for the board's Python interpreter.
+# Reuse a local source tree for boards without network access.
+cd "$(dirname "$0")/.."
+if [[ ! -d zbar ]]; then
+    git clone --depth 1 --branch 0.23.95 https://github.com/mchehab/zbar.git zbar
+fi
 
-echo "Build zbar"
-USE_OLD_BUILD_STEPS=0 #zbar from branch 0.23 or older
-#https://github.com/mchehab/zbar/blob/master/INSTALL.md
-if [[ "$USE_OLD_BUILD_STEPS" -eq 1 ]]; then 
-    autoreconf -vfi 
-    ./configure 
-    make  
-
-    echo "install zbar"
-    make install >> $LOGFILE
-
-    cd python
-    python3 setup.py install >> $LOGFILE
-
-
-else
-    ##updated build for newer zbar library versions
-    meson setup build -Dpython=python3
-    meson compile -C build
-    meson install -C build
-fi 
-
-
-echo "Copy installed zbar from /usr/local/lib to /usr/lib"
-# copy to /usr/lib from /usr/local/lib. Otherwise, paths need to be added for the linker/LD to find.
-cp /usr/local/lib/libzbar.* /usr/lib
-cp /usr/local/lib/pkgconfig/zbar.pc /usr/lib/pkgconfig/zbar.pc
-cp /usr/local/lib/python3.12/site-packages/zbar.* /usr/lib/python3.12/site-packages/
-
-ln -sf /usr/lib/libzbar.so.0.3.0 /usr/lib/libzbar.so.0
-
+meson setup zbar/build zbar --prefix=/usr -Dpython=python3 \
+    -Dauto_features=disabled -Dlibrary_type=shared -Dvideo=false \
+    -Dgtk=no -Dqt=false -Ddoc=false -Dbuild_tests=false
+meson compile -C zbar/build
+meson install -C zbar/build
 ldconfig
-
-
+python3 -c 'import zbar; zbar.ImageScanner()'

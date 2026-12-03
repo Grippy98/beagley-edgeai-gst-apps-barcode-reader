@@ -44,7 +44,9 @@ models:
         model_path: /opt/model_zoo/barcode-modelartifacts
         viz_threshold: 0.5
     model1:
-        model_path: ./compiled-models/SDK11.1_od-8209_onnxrt_edgeai-mmdet_barcode-demo_yolox-nano-barcode-detection_onnx 
+        soc: am62a
+        disable_onnx_optimization: true
+        model_path: ./compiled-models/SDK11.1_od-8209_onnxrt_edgeai-mmdet_barcode-demo_yolox-nano-barcode-detection_onnx
         viz_threshold: 0.5
 outputs:
     output0:

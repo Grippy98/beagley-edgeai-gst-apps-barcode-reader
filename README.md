@@ -7,7 +7,7 @@ Barcodes are crucial in inventory management, asset tracking, ticketing, and inf
 
 The most challenging part of barcode reading for 1-D or 2-D barcodes is not information extraction, but rather finding the barcode within an image. Complex algorithms using conventional computer vision have been used for many years for this task, but improvements in deep neural networks (a.k.a. deep learning) have shown this technology to be similarly effective and much easier to develop. Significant industry effort has gone into accelerating neural networks at the edge, meaning barcode-localization models can directly benefit as opposed to requiring custom CV algorithm implementation and optimization.
 
-This demo runs a custom trained YOLOX-nano neural network[^1] on the **[AM62A](https://www.ti.com/tool/SK-AM62A-LP)** and performs object detection on imagery to find the 1-D and 2-D barcodes. Regions with detected codes are cropped and converted to grayscale for decoding using an open source library[^2]. The decoded text is displayed with the bounding box resulting from object detection. C++ and Python implementations are available in this repo.
+This demo runs a custom trained YOLOX-nano neural network[^1] on TI AM62A and AM67A processors to locate 1-D and 2-D barcodes. Regions with detected codes are cropped and converted to grayscale for decoding using an open source library[^2]. The decoded text is displayed with the bounding box resulting from object detection. The SDK 11.x demo runs through the Python application.
 
 ![](./doc/barcode-demo.gif)
 
@@ -16,63 +16,64 @@ See [Resources](#resources) for links to AM62A and other Edge AI training materi
 
 ## Supported Devices
 
-| **DEVICE**              | **Supported**      |
-| :---:                   | :---:              |
-| AM62A                   | :heavy_check_mark: |
+| Board | SDK | Python demo configuration |
+| --- | --- | --- |
+| TI AM62A Starter Kit | TI Edge AI 11.1 | `configs/barcode-reader.yaml` |
+| BeagleY-AI (AM67A / J722S) | BeagleBoard TI Edge AI 11.00.00.08, 2025-09-06 | `configs/barcode-reader-beagley-ai.yaml` |
 
 ### Setup
 
-Follow the [AM62A Quick Start guide](https://dev.ti.com/tirex/explore/node?node=A__AQniYj7pI2aoPAFMxWtKDQ__am62ax-devtools__FUz-xrs__LATEST) for the [AM62A Starter Kit](https://www.ti.com/tool/SK-AM62A-LP)
-* Download the [Edge AI SDK](https://www.ti.com/tool/download/PROCESSOR-SDK-LINUX-AM62A) from ti.com. 
-    * Ensure that the tisdk-edgeai-image-am62axx.wic.xz is being used.
-* Install the SDK onto an SD card using a tool like Balena Etcher.
-* Establish a network connection onto the device and log in through an SSH session.
+For BeagleY-AI, boot the [BeagleBoard Edge AI image](https://www.beagleboard.org/distros/beagley-ai-ti-sdk-edge-ai-11-00-00-08-2025-09-06). The [BeagleY-AI Edge AI guide](https://docs.beagleboard.org/boards/beagley/ai/demos/using-edge-ai.html) covers USB and CSI0 camera setup. For the AM62A Starter Kit, follow the [AM62A Quick Start](https://dev.ti.com/tirex/explore/node?node=A__AQniYj7pI2aoPAFMxWtKDQ__am62ax-devtools__FUz-xrs__LATEST) and select the Edge AI image.
 
+Clone this repository to the board or transfer a checkout. From its root directory, run the following as root. Setup reuses installed ZBar Python bindings or builds ZBar 0.23.95 using the board's Meson, Ninja, C/C++ toolchain and Python headers. For offline setup, transfer a checkout of that ZBar tag into `zbar/` first. Both model packages are included.
 
-Run the setup script below within this repository *on the EVM*. This requires a network connection on the EVM. 
-*  An ethernet connection is recommended. 
-*  Proxy settings for HTTPS_PROXY may be required if the EVM is behind a firewall.
-
-```
+```sh
 ./setup_barcode_demo.sh
+source scripts/detect_soc.sh
 ```
-*  If the network fails, clone the zbar repository and download the barcode-modelartifacts on a PC, and transfer to the SD card manually, then rerun the setup script.
-
-This will download several tools to the EVM. 
-1. The script ([setup_zbar.sh](./scripts/setup_zbar.sh)) will download, compile, and install the "zbar" open source library for barcode decoding. Compiling zbar will take several minutes.  
-2. The ([setup_model.sh](./scripts/setup_model.sh)[^2]) script will download a pretrained barcode detection model and install it under /opt/model_zoo in the filesystem
-
 
 ### Running the Barcode Reader
 
-This demo runs Python to show an example of how post-processing code of edgeai-gst-apps can be modified for application-specific models. Note that running other object detection models may be less effective due to these changes. Run commands as follows from the base directory of this repo on the EVM.
+Run the commands from the repository root. In a new SSH shell, source `scripts/detect_soc.sh` again.
 
-For Python3:
-```
-python3 ./apps_python/app_edgeai.py ./configs/barcode-reader.yaml
+**BeagleY-AI, headless test.** This runs the supplied 1280×720 QR image through the GStreamer pipeline, AM67A detector and ZBar. It checks for the text `BeagleY-AI` and prints the path to the annotated JPEG. It works over SSH with the camera and display disconnected.
+
+```sh
+python3 tests/beagley_barcode.py
 ```
 
-This will default to a USB-camera source and HDMI display output. 
+**BeagleY-AI, live camera.** The default flow uses a USB UVC camera at `/dev/video-usb-cam0` and an HDMI display. It requests 1280×720 MJPEG at 30 fps. Use `v4l2-ctl --list-devices` and `v4l2-ctl -d /dev/video-usb-cam0 --list-formats-ext` to check the camera node and modes. Set the matching source, dimensions, frame rate, and format in the config. The raw USB option is `YUY2`. To use an IMX219 on CSI0, select `[imx219, barcode, hdmi]` in `flows.flow0`. Close the SDK demo GUI if it owns the display.
+
+```sh
+python3 apps_python/app_edgeai.py -n configs/barcode-reader-beagley-ai.yaml
+```
+
+**AM62A Starter Kit, live camera.** Use the original USB-to-HDMI configuration.
+
+```sh
+python3 apps_python/app_edgeai.py configs/barcode-reader.yaml
+```
 
 On the AM62A starter kit EVM, the barcode detection model uses yolox-nano architecture and runs at >100 fps. However, performance will slow down for more barcodes since each must be decoded individually, adding linear overhead. The fps for this application is likely to operate in the 15-20 fps range for 2+ barcodes in the field of view. This application can work on multiple types of barcodes, like QR codes and EAN-8.
 
 There is [significant opportunity for improving](#room-for-improvement) the performance with more multiprocessing on the Arm CPU cores and by developing a more specific, optimized implementation of 1-D or 2-D barcode decoding.
 
-### Deltas for 11.1 SDK
+### Rebuilding the detector
 
-This application will not function correctly for CPP, only python in present state. 
+The two boards share the trained YOLOX-nano ONNX graph. Each board uses TIDL artifacts compiled for its SoC and SDK release. The barcode configurations disable ONNX Runtime graph optimization for this model so its graph matches the compiled partition. The application sets this option when it creates the session, so the SDK's installed Python module can be used as shipped.
 
-#### Edge AI DL inferer patch
-A local Python depedency requires an edit to the edgeai_dl_inferer.py script at /usr/lib/python3.12/site-packages/edgeai_dl_inferer.py. At line 168 prior to creating the onnxruntime InferenceSession, session options must be modified like so to avoid onnx-internal optimizations for this barcode model. 
-```python3 
-sess_options.graph_optimization_level = _onnxruntime.GraphOptimizationLevel.ORT_DISABLE_ALL
+#### AM67A on SDK 11.0
+
+The included AM67A package was built with [TI edgeai-tidl-tools 11_00_06_00](https://github.com/TexasInstruments/edgeai-tidl-tools/tree/11_00_06_00). On BeagleY-AI, the SDK reported all 329 detector nodes offloaded to TIDL and the headless test recovered `BeagleY-AI`.
+
+To rebuild, use an x86-64 Ubuntu 22.04 host with TI's Python 3.10 environment. In the `edgeai-tidl-tools` checkout at tag `11_00_06_00`, run the following. Set `BARCODE_REPO` to the absolute path of this repository. The compiler reads the twelve calibration frames already stored in the original model package and writes a new deployment directory.
+
+```sh
+export SOC=am67a
+source ./setup.sh
+source ./setup_env.sh am67a
+python3 "$BARCODE_REPO/tidlrunner-files/compile_am67a.py" /tmp/SDK11.0_AM67A_barcode
 ```
-The patch can also be applied directly in the 11.1 SDK like so: 
-```bash
-patch -p0 < patches/0001-edgeai-dl-inferer-disable-onnx-graphoptimization.patch
-```
-
-If this is not patched, the model will fail to load.
 
 #### Recompiling for 11.1 SDK
 The model was compiled with [edgeai-tidlrunner](https://github.com/TexasInstruments/edgeai-tidlrunner) using the r11.1 branch to compile the model with local tidlrunner-files

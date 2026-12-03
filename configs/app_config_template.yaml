@@ -58,6 +58,10 @@ inputs:
         # Ex: /dev/v4l-rpi-subdev0
         subdev-id: /dev/v4l-rpi-subdev0
 
+        # Optional ISP calibration files for a particular sensor mode (Python).
+        # dcc-isp-file: /opt/imaging/imx219/linear/dcc_viss_1920x1080.bin
+        # dcc-2a-file: /opt/imaging/imx219/linear/dcc_2a_1920x1080.bin
+
     input1:
         # Raw Video Source
         source: /opt/edgeai-test-data/videos/video0_1280_768.h264
@@ -166,6 +170,12 @@ models:
     model0:
         # Path to the model
         model_path: /opt/model_zoo/ONR-SS-8610-deeplabv3lite-mobv2-ade20k32-512x512
+
+        # Optional SoC for a model with target-specific TIDL artifacts (Python).
+        # soc: j722s
+
+        # Keep the graph used when compiling this ONNX model for TIDL (Python).
+        # disable_onnx_optimization: true
 
         # Path to the filename with classnames
         labels_path: ""

@@ -105,7 +105,8 @@ class GstPipe:
 
         buffer = sample.get_buffer()
         _, map_info = buffer.map(Gst.MapFlags.READ)
-        frame = np.ndarray((height, width, 3), np.uint8, map_info.data)
+        # GStreamer can recycle the mapped memory once this sample is released.
+        frame = np.ndarray((height, width, 3), np.uint8, map_info.data).copy()
         buffer.unmap(map_info)
 
         return frame
@@ -140,6 +141,7 @@ class GstPipe:
             frame = np.ndarray((1, height, width, 3), data_type, map_info.data)
         elif layout == "NCHW":
             frame = np.ndarray((1, 3, height, width), data_type, map_info.data)
+        frame = frame.copy()
         buffer.unmap(map_info)
 
         return frame
@@ -609,7 +611,9 @@ def get_input_elements(input):
         if input.format == "jpeg":
 
             property = {"device": input.source, "name": source_name}
-            caps = "image/jpeg, width=%d, height=%d" % (input.width, input.height)
+            caps = "image/jpeg, width=%d, height=%d, framerate=%s" % (
+                input.width, input.height, input.fps
+            )
             element = make_element("v4l2src", property=property, caps=caps)
             input_element_list += element
 
@@ -638,10 +642,9 @@ def get_input_elements(input):
             elif input.sen_id == "ov2312":
                 sen_name = "SENSOR_OV2312_UB953_LI"
                 format_msb = 9
-            # TODO - Take sensor name and subdev as params
             property = {
                 "sensor-name": sen_name,
-                "dcc-isp-file": "/opt/imaging/%s/linear/dcc_viss.bin" % input.sen_id,
+                "dcc-isp-file": input.dcc_isp_file,
                 "format-msb": format_msb,
             }
 
@@ -681,6 +684,8 @@ def get_input_elements(input):
         else:
             property = {"device": input.source, "name": source_name}
             caps = "video/x-raw, width=%d, height=%d" % (input.width, input.height)
+            if input.format == "YUY2":
+                caps += ", format=YUY2, framerate=%s" % input.fps
             element = make_element("v4l2src", property=property, caps=caps)
             input_element_list += element
 
@@ -1298,8 +1303,7 @@ def get_gst_pipe(flows, outputs):
         # sink property are exposed only once element is added to bin and linked
         for elem in f.input.gst_inp_elements:
             if elem.get_factory().get_name() == "tiovxisp":
-                dcc_2a_file = "/opt/imaging/%s/linear/dcc_2a.bin" % f.input.sen_id
-                Gst.ChildProxy.set_property(elem, "sink_0::dcc-2a-file", dcc_2a_file)
+                Gst.ChildProxy.set_property(elem, "sink_0::dcc-2a-file", f.input.dcc_2a_file)
                 if not f.input.format.startswith("bggi"):
                     Gst.ChildProxy.set_property(elem, "sink_0::device", f.input.subdev_id)
 

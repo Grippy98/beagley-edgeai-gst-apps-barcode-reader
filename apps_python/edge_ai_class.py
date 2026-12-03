@@ -30,13 +30,43 @@
 
 import config_parser
 import gst_wrapper
-from gst_element_map import gst_element_map
+from gst_element_map import SOC, gst_element_map
 from edgeai_dl_inferer import ModelConfig
 from infer_pipe import InferPipe
 import utils
 import sys
 import os
 import time
+from threading import Lock
+
+
+def create_unoptimized_onnx_runtime(model):
+    """Use the same ONNX graph that was partitioned by the TIDL compiler."""
+    import onnxruntime as ort
+
+    options = ort.SessionOptions()
+    options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+    providers = ["CPUExecutionProvider"]
+    if model.enable_tidl:
+        providers.insert(0, ("TIDLExecutionProvider", {
+            "tidl_tools_path": "null",
+            "artifacts_folder": model.artifacts,
+            "core_number": model.core_number,
+        }))
+    session = ort.InferenceSession(model.model_path, options, providers=providers)
+    if model.enable_tidl:
+        if "TIDLExecutionProvider" not in session.get_providers():
+            raise RuntimeError("The barcode model requires TI's ONNX Runtime with TIDL support")
+        session.disable_fallback()
+    input_name = session.get_inputs()[0].name
+    lock = Lock()
+
+    def run(tensor):
+        with lock:
+            return session.run(None, {input_name: tensor})
+
+    return run
+
 
 class EdgeAIDemo:
     """
@@ -87,8 +117,14 @@ class EdgeAIDemo:
 
             # Parse Input/Model/Output Objects
             if model not in self.models:
-                model_config =  config["models"][model]
+                model_config = config["models"][model]
                 model_path = model_config["model_path"]
+                model_soc = model_config.get("soc")
+                if model_soc and SOC != model_soc:
+                    raise SystemExit(
+                        f"{model_path} requires SOC={model_soc} (current SOC={SOC!r}). "
+                        "Source scripts/detect_soc.sh and select the config for this board."
+                    )
                 # Make model Config. This class is present in edgeai_dl_inferer
                 enable_tidl = False
                 core_id = 1
@@ -105,7 +141,12 @@ class EdgeAIDemo:
                 model_obj = ModelConfig(model_path,enable_tidl,core_id)
 
                 # Initialize the runtime
-                model_obj.create_runtime()
+                if model_config.get("disable_onnx_optimization", False):
+                    if model_obj.session_name != "onnxrt":
+                        raise ValueError("disable_onnx_optimization requires an ONNX model")
+                    model_obj.run_time = create_unoptimized_onnx_runtime(model_obj)
+                else:
+                    model_obj.create_runtime()
 
                 # task specific params
                 if "alpha" in model_config:

@@ -1,0 +1,42 @@
+title: "BeagleY-AI Barcode Reader"
+inputs:
+    usb:
+        source: /dev/video-usb-cam0
+        format: jpeg  # Use YUY2 for a raw USB camera; select a mode it advertises.
+        width: 1280
+        height: 720
+        framerate: 30
+    imx219:
+        source: /dev/video-imx219-cam0
+        subdev-id: /dev/v4l-imx219-subdev0
+        sen-id: imx219
+        format: rggb
+        width: 1920
+        height: 1080
+        framerate: 30
+        dcc-isp-file: /opt/imaging/imx219/linear/dcc_viss_1920x1080.bin
+        dcc-2a-file: /opt/imaging/imx219/linear/dcc_2a_1920x1080.bin
+    image:
+        source: ./doc/barcode-test.png
+        width: 1280
+        height: 720
+        framerate: 1
+models:
+    barcode:
+        soc: j722s
+        disable_onnx_optimization: true
+        model_path: ./compiled-models/SDK11.0_AM67A_barcode
+        viz_threshold: 0.5
+outputs:
+    hdmi:
+        sink: kmssink
+        width: 1280
+        height: 720
+    jpeg:
+        sink: /tmp/barcode-output-%02d.jpg
+        width: 1280
+        height: 720
+flows:
+    # For CSI0, replace usb with imx219 below.
+    # For one frame over SSH, use [image, barcode, jpeg].
+    flow0: [usb, barcode, hdmi]

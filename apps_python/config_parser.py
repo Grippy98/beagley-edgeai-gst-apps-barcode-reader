@@ -59,6 +59,9 @@ class Input:
             self.sen_id = input_config["sen-id"]
         else:
             self.sen_id = "imx219"
+        dcc_dir = "/opt/imaging/%s/linear" % self.sen_id
+        self.dcc_isp_file = input_config.get("dcc-isp-file", dcc_dir + "/dcc_viss.bin")
+        self.dcc_2a_file = input_config.get("dcc-2a-file", dcc_dir + "/dcc_2a.bin")
         self.id = Input.count
         Input.count += 1
         self.split_count = 0
