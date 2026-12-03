@@ -32,11 +32,16 @@ outputs:
         sink: kmssink
         width: 1280
         height: 720
+    headless:
+        sink: fakesink
+        width: 1280
+        height: 720
     jpeg:
         sink: /tmp/barcode-output-%02d.jpg
         width: 1280
         height: 720
 flows:
     # For CSI0, replace usb with imx219 below.
+    # For live USB inference over SSH, use [usb, barcode, headless].
     # For one frame over SSH, use [image, barcode, jpeg].
     flow0: [usb, barcode, hdmi]
